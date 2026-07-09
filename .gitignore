@@ -2,6 +2,12 @@
 *.jpg
 *.jpeg
 
+__pycache__/
+*.pyc
+
+build/
+install/
+log/
 
 
 

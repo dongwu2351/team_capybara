@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>FarmGuard AMR 3-file Interface Reference</title>
+  <style>
+    @page {
+      size: A4 landscape;
+      margin: 8mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: #000;
+      background: #fff;
+      font-family: "Noto Sans CJK KR", "Noto Sans KR", Arial, sans-serif;
+      font-size: 10.5px;
+      line-height: 1.34;
+    }
+
+    .page {
+      min-height: 194mm;
+      page-break-after: always;
+      position: relative;
+      padding-bottom: 9mm;
+    }
+
+    .page:last-child {
+      page-break-after: auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      border-bottom: 2px solid #000;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 21px;
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      margin: 0 0 4px;
+      font-size: 11.4px;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin-top: 5px;
+      color: #333;
+      font-size: 9.6px;
+    }
+
+    .badge {
+      display: inline-block;
+      border: 1px solid #000;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 9px;
+      white-space: nowrap;
+    }
+
+    .note {
+      border: 1.4px solid #000;
+      background: #f2f2f2;
+      padding: 6px 8px;
+      margin: 6px 0 8px;
+    }
+
+    .grid {
+      display: grid;
+      gap: 8px;
+    }
+
+    .grid.two {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .grid.three {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+
+    .grid.four {
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+    }
+
+    .panel,
+    .lane,
+    .flow-box {
+      border: 1px solid #000;
+      border-radius: 4px;
+      background: #fff;
+      padding: 7px;
+    }
+
+    .lane {
+      min-height: 108px;
+    }
+
+    .lane-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid #000;
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    .mono {
+      font-family: "DejaVu Sans Mono", "Noto Sans Mono CJK KR", monospace;
+      font-size: 8.4px;
+      word-break: break-all;
+    }
+
+    .muted {
+      color: #444;
+      font-size: 9.1px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      background: #fff;
+    }
+
+    th,
+    td {
+      border: 1px solid #666;
+      padding: 3.8px 4.5px;
+      vertical-align: top;
+    }
+
+    th {
+      background: #e8e8e8;
+      font-weight: 700;
+      text-align: left;
+    }
+
+    td {
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+
+    .small {
+      font-size: 9.2px;
+    }
+
+    .small-list {
+      margin: 0;
+      padding-left: 14px;
+    }
+
+    .small-list li {
+      margin: 0 0 2px;
+    }
+
+    pre {
+      margin: 0;
+      padding: 7px;
+      border: 1px solid #000;
+      border-radius: 3px;
+      background: #f7f7f7;
+      white-space: pre-wrap;
+      word-break: break-all;
+      font-family: "DejaVu Sans Mono", "Noto Sans Mono CJK KR", monospace;
+      font-size: 8.5px;
+      line-height: 1.32;
+    }
+
+    .arrow {
+      display: inline-block;
+      padding: 0 5px;
+      font-weight: 700;
+    }
+
+    .footer {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      border-top: 1px solid #000;
+      padding-top: 4px;
+      color: #333;
+      font-size: 8.4px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <section class="page">
+    <header>
+      <div>
+        <h1>FarmGuard AMR 3파일 Interface Reference</h1>
+        <div class="subtitle">
+          시스템 설계도 diagram 제작 참고용. 기준 파일:
+          <span class="mono">observer.py</span>,
+          <span class="mono">animal_depth_detector_bytetrack.py</span>,
+          <span class="mono">patrol_tracking_style_slow.py</span>
+        </div>
+      </div>
+      <div>
+        <span class="badge">PC1 / PC2 / TurtleBot4</span>
+        <span class="badge">Python-created nodes only</span>
+      </div>
+    </header>
+
+    <div class="note">
+      이 문서는 기본 robot runtime 노드/토픽 목록을 제외하고,
+      우리 Python 3개 파일이 직접 생성하는 노드와 직접 pub/sub/action client로 연결하는 인터페이스만 정리한다.
+      배치 가정은 <span class="mono">PC1=observer.py</span>,
+      <span class="mono">PC2=animal_depth_detector_bytetrack.py + patrol_tracking_style_slow.py</span>,
+      <span class="mono">TurtleBot4=/robot11 namespace</span>이다.
+    </div>
+
+    <h2>Lane 기준 전체 구조</h2>
+    <div class="grid three">
+      <div class="lane">
+        <div class="lane-title">
+          <span>PC1: 외부 웹캠 관측</span>
+          <span class="mono">observer.py</span>
+        </div>
+        <ul class="small-list">
+          <li>생성 노드: <span class="mono">/webcam_observer_node</span></li>
+          <li>입력: PC1 local webcam <span class="mono">cv2.VideoCapture(2)</span></li>
+          <li>YOLO model: <span class="mono">best.pt</span></li>
+          <li>탐지 class: <span class="mono">animals</span>, confidence <span class="mono">>=0.6</span></li>
+          <li>출력: <span class="mono">/undock_signal</span> Bool True</li>
+        </ul>
+      </div>
+
+      <div class="lane">
+        <div class="lane-title">
+          <span>PC2: robot11 mission control</span>
+          <span class="mono">patrol_tracking_style_slow.py</span>
+        </div>
+        <ul class="small-list">
+          <li>생성 노드: <span class="mono">/mission_signal_node</span></li>
+          <li>Navigator node: <span class="mono">/robot11/basic_navigator</span></li>
+          <li>시작 신호 수신 후 dock 상태 확인, initial pose, undock</li>
+          <li>Nav2 waypoint patrol 5개 x 2바퀴</li>
+          <li>탐지 시 Nav2 cancel 후 <span class="mono">/robot11/cmd_vel</span> 직접 접근</li>
+        </ul>
+      </div>
+
+      <div class="lane">
+        <div class="lane-title">
+          <span>PC2: robot11 animal depth detection</span>
+          <span class="mono">animal_depth_detector_bytetrack.py</span>
+        </div>
+        <ul class="small-list">
+          <li>생성 노드: <span class="mono">/animal_depth_detector</span></li>
+          <li>입력: TurtleBot4 OAK-D RGB + Depth image</li>
+          <li>YOLO + ByteTrack target ID lock</li>
+          <li>출력: <span class="mono">/robot11/animal_detected</span></li>
+          <li>출력: <span class="mono">/robot11/yolo/animal_target</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 style="margin-top:10px;">노드 종류</h2>
+    <table>
+      <colgroup>
+        <col style="width:18%">
+        <col style="width:23%">
+        <col style="width:19%">
+        <col style="width:40%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>실행 위치</th>
+          <th>노드 이름</th>
+          <th>생성 파일</th>
+          <th>diagram에 넣을 역할 요약</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>PC1</td>
+          <td><span class="mono">/webcam_observer_node</span></td>
+          <td><span class="mono">observer.py</span></td>
+          <td>PC1 webcam에서 침입 target 감지. 최초 감지 시 PC2 mission node로 시작 신호를 보낸다.</td>
+        </tr>
+        <tr>
+          <td>PC2</td>
+          <td><span class="mono">/mission_signal_node</span></td>
+          <td><span class="mono">patrol_tracking_style_slow.py</span></td>
+          <td>시작/탐지/target/odom 신호를 모아 patrol, cancel, approach, dock 흐름을 결정한다.</td>
+        </tr>
+        <tr>
+          <td>PC2</td>
+          <td><span class="mono">/robot11/basic_navigator</span></td>
+          <td><span class="mono">patrol_tracking_style_slow.py</span></td>
+          <td>TurtleBot4Navigator가 만드는 Nav2/TurtleBot4 action client node. dock, undock, followWaypoints, cancelTask를 수행한다.</td>
+        </tr>
+        <tr>
+          <td>PC2</td>
+          <td><span class="mono">/animal_depth_detector</span></td>
+          <td><span class="mono">animal_depth_detector_bytetrack.py</span></td>
+          <td>robot11 OAK-D image를 받아 target depth와 중심 오차를 계산하고 탐지 상태를 발행한다.</td>
+        </tr>
+        <tr>
+          <td>TurtleBot4</td>
+          <td><span class="mono">/robot11/* endpoint</span></td>
+          <td>robot runtime</td>
+          <td>노드명은 diagram에서 생략 가능. 우리 코드와 맞닿는 sensor/action/topic endpoint만 표시한다.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="footer">
+      <span>FarmGuard AMR 3파일 설계도 참고 문서</span>
+      <span>Scope: generated nodes and direct interfaces</span>
+    </div>
+  </section>
+
+  <section class="page">
+    <header>
+      <div>
+        <h1>토픽 / Action 종류와 방향</h1>
+        <div class="subtitle">PC1, PC2, TurtleBot4 사이 pub/sub/action 방향만 정리</div>
+      </div>
+      <span class="badge">Direction matrix</span>
+    </header>
+
+    <h2>Topic Pub/Sub</h2>
+    <table>
+      <colgroup>
+        <col style="width:22%">
+        <col style="width:14%">
+        <col style="width:19%">
+        <col style="width:19%">
+        <col style="width:26%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>토픽 이름</th>
+          <th>타입</th>
+          <th>Publisher</th>
+          <th>Subscriber</th>
+          <th>설계도용 의미</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="mono">/undock_signal</span></td>
+          <td><span class="mono">std_msgs/Bool</span></td>
+          <td>PC1 <span class="mono">/webcam_observer_node</span></td>
+          <td>PC2 <span class="mono">/mission_signal_node</span></td>
+          <td>침입 감지 후 출동 시작 신호. True 한 번 publish.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/oakd/rgb/preview/image_raw</span></td>
+          <td><span class="mono">sensor_msgs/Image</span></td>
+          <td>TurtleBot4 OAK-D endpoint</td>
+          <td>PC2 <span class="mono">/animal_depth_detector</span></td>
+          <td>YOLO 입력 RGB image.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/oakd/stereo/image_raw</span></td>
+          <td><span class="mono">sensor_msgs/Image</span></td>
+          <td>TurtleBot4 OAK-D endpoint</td>
+          <td>PC2 <span class="mono">/animal_depth_detector</span></td>
+          <td>Depth 계산 입력. RGB와 approximate sync.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/animal_detected</span></td>
+          <td><span class="mono">std_msgs/Bool</span></td>
+          <td>PC2 <span class="mono">/animal_depth_detector</span></td>
+          <td>PC2 <span class="mono">/mission_signal_node</span></td>
+          <td>순찰 중 유해동물 탐지 여부. True면 patrol cancel 조건.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/yolo/animal_target</span></td>
+          <td><span class="mono">geometry_msgs/PointStamped</span></td>
+          <td>PC2 <span class="mono">/animal_depth_detector</span></td>
+          <td>PC2 <span class="mono">/mission_signal_node</span></td>
+          <td><span class="mono">x</span>=수평 오차, <span class="mono">y</span>=confidence, <span class="mono">z</span>=depth(m).</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/odom</span></td>
+          <td><span class="mono">nav_msgs/Odometry</span></td>
+          <td>TurtleBot4 odom endpoint</td>
+          <td>PC2 <span class="mono">/mission_signal_node</span></td>
+          <td>탐지 후 고정 depth 접근에서 실제 직진 거리 계산.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/cmd_vel</span></td>
+          <td><span class="mono">geometry_msgs/Twist</span></td>
+          <td>PC2 <span class="mono">/mission_signal_node</span></td>
+          <td>TurtleBot4 velocity endpoint</td>
+          <td>Nav2 cancel 이후 target 접근용 회전/직진 속도 명령.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2 style="margin-top:10px;">Action / Navigator Interface</h2>
+    <table class="small">
+      <colgroup>
+        <col style="width:22%">
+        <col style="width:20%">
+        <col style="width:20%">
+        <col style="width:38%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>Action / Topic</th>
+          <th>Client / Publisher</th>
+          <th>Server / Subscriber</th>
+          <th>코드 호출과 방향</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="mono">/robot11/dock_status</span></td>
+          <td>TurtleBot4 status endpoint</td>
+          <td>PC2 <span class="mono">/robot11/basic_navigator</span></td>
+          <td><span class="mono">navigator.getDockedStatus()</span>. 시작 시 dock 여부 확인.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/initialpose</span></td>
+          <td>PC2 <span class="mono">/robot11/basic_navigator</span></td>
+          <td>TurtleBot4/Nav2 localization endpoint</td>
+          <td><span class="mono">navigator.setInitialPose()</span>. 초기 pose <span class="mono">[0.01, 0.01], NORTH</span>.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/undock</span> action</td>
+          <td>PC2 <span class="mono">/robot11/basic_navigator</span></td>
+          <td>TurtleBot4 undock action endpoint</td>
+          <td><span class="mono">navigator.undock()</span>. 시작 신호 후 TurtleBot4를 dock에서 분리.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/follow_waypoints</span> action</td>
+          <td>PC2 <span class="mono">/robot11/basic_navigator</span></td>
+          <td>TurtleBot4/Nav2 waypoint endpoint</td>
+          <td><span class="mono">navigator.followWaypoints(goals)</span>. 5 waypoint x 2 laps. feedback/result는 PC2로 돌아온다.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/follow_waypoints</span> cancel</td>
+          <td>PC2 <span class="mono">/robot11/basic_navigator</span></td>
+          <td>TurtleBot4/Nav2 waypoint endpoint</td>
+          <td>탐지 시 <span class="mono">navigator.cancelTask()</span>. 이후 <span class="mono">/robot11/cmd_vel</span> 접근으로 전환.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/dock</span> action</td>
+          <td>PC2 <span class="mono">/robot11/basic_navigator</span></td>
+          <td>TurtleBot4 dock action endpoint</td>
+          <td>시작 시 not docked이면 dock. 미탐지로 2바퀴 완료하면 dock 후 종료.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="note">
+      참고: <span class="mono">/robot11/oakd/stereo/camera_info</span>는
+      <span class="mono">animal_depth_detector_bytetrack.py</span>에 상수로만 정의되어 있고,
+      현재 코드에서는 실제 Subscriber를 만들지 않는다. 따라서 diagram의 실제 연결선에서는 제외하는 편이 맞다.
+    </div>
+
+    <div class="footer">
+      <span>FarmGuard AMR 3파일 설계도 참고 문서</span>
+      <span>Topic/action direction matrix</span>
+    </div>
+  </section>
+
+  <section class="page">
+    <header>
+      <div>
+        <h1>주고받는 흐름: 글 + 화살표</h1>
+        <div class="subtitle">실제 3개 코드 기준 sequence skeleton</div>
+      </div>
+      <span class="badge">Flow skeleton</span>
+    </header>
+
+    <h2>0. 실행 배치</h2>
+    <div class="flow-box">
+      PC1:
+      <span class="mono">observer.py</span>
+      <span class="arrow">|</span>
+      PC2:
+      <span class="mono">animal_depth_detector_bytetrack.py</span> +
+      <span class="mono">patrol_tracking_style_slow.py</span>
+      <span class="arrow">|</span>
+      TurtleBot4:
+      <span class="mono">/robot11</span> namespace endpoints
+    </div>
+
+    <h2>1. 출동 시작</h2>
+    <pre>웹캠(PC1 observer.py)
+-> /webcam_observer_node
+-> YOLO best.pt, class animals, conf >= 0.6
+-> /undock_signal (std_msgs/Bool=True)
+-> PC2 /mission_signal_node</pre>
+
+    <h2 style="margin-top:8px;">2. robot11 초기화 / undock</h2>
+    <pre>/mission_signal_node
+-> TurtleBot4Navigator(namespace='/robot11')
+-> /robot11/basic_navigator
+-> /robot11/dock_status 확인
+-> if not docked: /robot11/dock action
+-> /robot11/initialpose publish
+-> waitUntilNav2Active()
+-> /robot11/undock action</pre>
+
+    <h2 style="margin-top:8px;">3. 순찰 시작</h2>
+    <pre>/robot11/basic_navigator
+-> followWaypoints(goals)
+-> /robot11/follow_waypoints action
+-> waypoint 5개 x LAP_COUNT 2 = 총 10 goal pose
+-> action feedback/result는 /robot11/basic_navigator로 반환</pre>
+
+    <div class="grid two" style="margin-top:8px;">
+      <div class="panel">
+        <h2>4-A. 미탐지 시</h2>
+        <pre>순찰 중 /robot11/animal_detected == False 유지
+-> /robot11/follow_waypoints action 완료
+-> navigator.getResult() == SUCCEEDED
+-> /robot11/basic_navigator
+-> /robot11/dock action
+-> docking completed
+-> patrol_tracking_style_slow.py 종료</pre>
+      </div>
+      <div class="panel">
+        <h2>4-B. 탐지 시</h2>
+        <pre>TurtleBot4 OAK-D RGB + Depth
+-> PC2 /animal_depth_detector
+-> /robot11/animal_detected=True
+-> /robot11/yolo/animal_target
+-> PC2 /mission_signal_node
+-> /robot11/basic_navigator.cancelTask()
+-> /robot11/follow_waypoints cancel
+-> /robot11/cmd_vel 접근 제어</pre>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>FarmGuard AMR 3파일 설계도 참고 문서</span>
+      <span>Flow skeleton</span>
+    </div>
+  </section>
+
+  <section class="page">
+    <header>
+      <div>
+        <h1>탐지 후 접근 제어 상세</h1>
+        <div class="subtitle">Nav2 cancel 이후 /mission_signal_node가 직접 수행하는 target approach</div>
+      </div>
+      <span class="badge">Approach detail</span>
+    </header>
+
+    <h2>5. 탐지 후 접근 제어</h2>
+    <pre>/mission_signal_node
+-> 짧은 좌회전 보정: angular.z=+0.08, 0.45s
+-> /robot11/yolo/animal_target.point.x 로 중심 정렬
+-> 첫 유효 depth lock: point.z
+-> 이동거리 = locked_depth - STOP_DISTANCE_M(0.9m)
+-> /robot11/odom 으로 실제 이동거리 계산
+-> /robot11/cmd_vel 로 직진
+-> 10초 정지 유지
+-> waypoint 1부터 다시 순찰 시작</pre>
+
+    <h2 style="margin-top:10px;">접근 제어에 쓰이는 값</h2>
+    <table>
+      <colgroup>
+        <col style="width:24%">
+        <col style="width:26%">
+        <col style="width:50%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>입력 / 설정</th>
+          <th>값</th>
+          <th>설계도에 표시할 의미</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="mono">/robot11/yolo/animal_target.point.x</span></td>
+          <td>수평 오차 <span class="mono">[-1.0, 1.0]</span></td>
+          <td>target 중심 정렬용. <span class="mono">ALIGN_KP=0.25</span>로 angular.z 계산.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/yolo/animal_target.point.z</span></td>
+          <td>보정 Depth(m)</td>
+          <td>중심 안정 후 첫 유효 depth를 lock하고 이후 depth 추적 없이 직진.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">STOP_DISTANCE_M</span></td>
+          <td><span class="mono">0.9m</span></td>
+          <td>target 앞에서 멈출 거리. <span class="mono">travel_distance = locked_depth - 0.9</span>.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/odom</span></td>
+          <td><span class="mono">nav_msgs/Odometry</span></td>
+          <td>직진 중 실제 이동거리 계산. stale timeout은 <span class="mono">1.0s</span>.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/cmd_vel</span></td>
+          <td><span class="mono">geometry_msgs/Twist</span></td>
+          <td>보정 회전, 중심 정렬 회전, 직진 접근 속도 명령을 TurtleBot4로 보냄.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">STRAIGHT_SPEED_MPS</span></td>
+          <td><span class="mono">0.07m/s</span></td>
+          <td>Depth lock 이후 직진 속도. 마지막 10cm에서는 더 낮춘다.</td>
+        </tr>
+        <tr>
+          <td><span class="mono">HOLD_TIME_SEC</span></td>
+          <td><span class="mono">10.0s</span></td>
+          <td>접근 성공 후 정지 유지 시간. 이후 waypoint 1부터 순찰 재시작.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2 style="margin-top:10px;">상태 전이</h2>
+    <pre>WAIT_START
+  -- /undock_signal True -->
+PATROL
+  -- /robot11/animal_detected True + fresh /robot11/yolo/animal_target -->
+APPROACH
+  -- fixed-depth approach success -->
+HOLD
+  -- 10 seconds stop -->
+PATROL restart from waypoint 1
+
+PATROL
+  -- 2 laps complete with no active event -->
+DOCK via /robot11/dock action -> FINISHED</pre>
+
+    <div class="footer">
+      <span>FarmGuard AMR 3파일 설계도 참고 문서</span>
+      <span>Approach control detail</span>
+    </div>
+  </section>
+
+  <section class="page">
+    <header>
+      <div>
+        <h1>Diagram 제작용 최소 연결 목록</h1>
+        <div class="subtitle">상자와 화살표를 그릴 때 그대로 옮겨도 되는 edge list</div>
+      </div>
+      <span class="badge">Edge list</span>
+    </header>
+
+    <div class="grid two">
+      <div class="panel">
+        <h2>노드 상자</h2>
+        <pre>PC1
+  /webcam_observer_node
+    file: observer.py
+
+PC2
+  /animal_depth_detector
+    file: animal_depth_detector_bytetrack.py
+
+  /mission_signal_node
+    file: patrol_tracking_style_slow.py
+
+  /robot11/basic_navigator
+    created by TurtleBot4Navigator in patrol_tracking_style_slow.py
+
+TurtleBot4 robot11 endpoints
+  /robot11/oakd/rgb/preview/image_raw
+  /robot11/oakd/stereo/image_raw
+  /robot11/odom
+  /robot11/cmd_vel
+  /robot11/dock_status
+  /robot11/initialpose
+  /robot11/dock action
+  /robot11/undock action
+  /robot11/follow_waypoints action</pre>
+      </div>
+
+      <div class="panel">
+        <h2>토픽 / Action 화살표</h2>
+        <pre>PC1 /webcam_observer_node
+  -- pub /undock_signal: Bool -->
+PC2 /mission_signal_node
+
+TurtleBot4 OAK-D
+  -- pub /robot11/oakd/rgb/preview/image_raw: Image -->
+PC2 /animal_depth_detector
+
+TurtleBot4 OAK-D
+  -- pub /robot11/oakd/stereo/image_raw: Image -->
+PC2 /animal_depth_detector
+
+PC2 /animal_depth_detector
+  -- pub /robot11/animal_detected: Bool -->
+PC2 /mission_signal_node
+
+PC2 /animal_depth_detector
+  -- pub /robot11/yolo/animal_target: PointStamped -->
+PC2 /mission_signal_node
+
+TurtleBot4 odom endpoint
+  -- pub /robot11/odom: Odometry -->
+PC2 /mission_signal_node
+
+PC2 /mission_signal_node
+  -- pub /robot11/cmd_vel: Twist -->
+TurtleBot4 velocity endpoint</pre>
+      </div>
+    </div>
+
+    <h2 style="margin-top:8px;">Action edge list</h2>
+    <table>
+      <colgroup>
+        <col style="width:28%">
+        <col style="width:24%">
+        <col style="width:24%">
+        <col style="width:24%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>화살표</th>
+          <th>호출 코드</th>
+          <th>명령 방향</th>
+          <th>상태/결과 방향</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="mono">/robot11/basic_navigator -> /robot11/dock</span></td>
+          <td><span class="mono">navigator.dock()</span></td>
+          <td>PC2 -> TurtleBot4</td>
+          <td>TurtleBot4 -> PC2</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/basic_navigator -> /robot11/undock</span></td>
+          <td><span class="mono">navigator.undock()</span></td>
+          <td>PC2 -> TurtleBot4</td>
+          <td>TurtleBot4 -> PC2</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/basic_navigator -> /robot11/follow_waypoints</span></td>
+          <td><span class="mono">navigator.followWaypoints(goals)</span></td>
+          <td>PC2 -> TurtleBot4/Nav2</td>
+          <td>TurtleBot4/Nav2 -> PC2</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/basic_navigator -> /robot11/follow_waypoints cancel</span></td>
+          <td><span class="mono">navigator.cancelTask()</span></td>
+          <td>PC2 -> TurtleBot4/Nav2</td>
+          <td>TurtleBot4/Nav2 -> PC2</td>
+        </tr>
+        <tr>
+          <td><span class="mono">/robot11/basic_navigator -> /robot11/initialpose</span></td>
+          <td><span class="mono">navigator.setInitialPose()</span></td>
+          <td>PC2 -> TurtleBot4/Nav2</td>
+          <td>단방향 publish</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2 style="margin-top:8px;">이번 3파일 기준으로 없는 내부 토픽</h2>
+    <div class="note">
+      diagram 예시의 <span class="mono">/patrol_start</span>,
+      <span class="mono">/patrol_cancel</span>,
+      <span class="mono">/dock_start</span>,
+      <span class="mono">/dock_done</span> 같은 모듈 분리용 내부 토픽은
+      현재 3파일 실행 흐름에서는 사용하지 않는다.
+      현재 흐름은 <span class="mono">/mission_signal_node</span>가 직접
+      <span class="mono">TurtleBot4Navigator</span>와 <span class="mono">/robot11/cmd_vel</span>을 제어한다.
+    </div>
+
+    <div class="footer">
+      <span>FarmGuard AMR 3파일 설계도 참고 문서</span>
+      <span>Minimal diagram edge list</span>
+    </div>
+  </section>
+</body>
+</html>
