@@ -27,6 +27,7 @@ from amr.patrol_waypoints_config import (
     PATROL_START_TOPIC,
     REARM_CLEAR_SEC,
     ROBOT_NAMESPACE,
+    TARGET_FRESH_TIMEOUT_SEC,
     TARGET_TOPIC,
     TRACKING_DONE_TOPIC,
     TRACKING_FAILED_TOPIC,
@@ -212,7 +213,7 @@ class PatrolSignalNode(Node):                             # 순찰 시작, YOLO 
     def fresh_target_available(self):                     # 최근 YOLO target depth 사용 가능 여부
         return (
             self.target_distance is not None
-            and time.monotonic() - self.target_stamp <= 0.7
+            and time.monotonic() - self.target_stamp <= TARGET_FRESH_TIMEOUT_SEC
         )
 
     def update_rearm_state(self):                         # target이 사라진 뒤 일정 시간 지나면 재탐지 허용
@@ -283,6 +284,7 @@ def execute_patrol_cycle(navigator, signal_node):         # 2바퀴 순찰 1회 
         f"Starting a fresh patrol cycle: {LAP_COUNT} laps, "
         f"{total_waypoints} total waypoints."
     )
+    navigator.warn("순찰 중...")
     navigator.followWaypoints(goal_pose_msgs)
 
     last_waypoint_index = -1
@@ -295,6 +297,7 @@ def execute_patrol_cycle(navigator, signal_node):         # 2바퀴 순찰 1회 
                 "Animal detected during patrol. "
                 "Canceling Nav2 waypoint task."
             )
+            navigator.warn("물체를 발견했습니다!")
             cancel_navigation_and_wait(navigator)
             return "detected"
 

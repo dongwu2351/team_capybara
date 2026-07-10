@@ -11,3 +11,9 @@ log/
 
 
 
+
+# VS Code
+.vscode/
+
+# Large model files
+*.pt

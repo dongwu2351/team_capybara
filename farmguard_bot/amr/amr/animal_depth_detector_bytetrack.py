@@ -10,14 +10,36 @@ from geometry_msgs.msg import PointStamped
 from message_filters import ApproximateTimeSynchronizer, Subscriber
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import CameraInfo, Image
+from sensor_msgs.msg import CompressedImage, Image
 from std_msgs.msg import Bool
 from ultralytics import YOLO
 
 from amr.patrol_waypoints_config import (
+    CONF_THRESHOLD,
+    CORR_A,
+    CORR_B,
+    CORR_C,
+    DEBUG_IMAGE_TOPIC,
+    DEPTH_TOPIC,
+    DETECTION_CLEAR_FRAMES,
+    DETECTION_CONFIRM_FRAMES,
     DETECTION_TOPIC,
-    ROBOT_NAMESPACE,
+    MAX_DEPTH_M,
+    MIN_DEPTH_M,
+    MIN_INLIERS,
+    MODEL_PATH,
+    PATCH_RADIUS,
+    PUBLISH_DEBUG_IMAGE,
+    RANSAC_ITERATIONS,
+    RANSAC_THRESHOLD_M,
+    RGB_TOPIC,
+    SYNC_QUEUE,
+    SYNC_SLOP_SEC,
+    TARGET_CLASS,
     TARGET_TOPIC,
+    TRACKER_CONFIG,
+    TRACK_UNLOCK_MISS_FRAMES,
+    YOLO_IMAGE_SIZE,
 )
 
 
@@ -25,37 +47,9 @@ from amr.patrol_waypoints_config import (
 # Robot / model settings
 # =========================================================
 
-RGB_TOPIC = f'{ROBOT_NAMESPACE}/oakd/rgb/preview/image_raw'
-DEPTH_TOPIC = f'{ROBOT_NAMESPACE}/oakd/stereo/image_raw'
-CAMERA_INFO_TOPIC = f'{ROBOT_NAMESPACE}/oakd/stereo/camera_info'
-
-MODEL_PATH = '/home/rokey/second_2/rokey_pjt/rokey_pjt/best.pt'
-TARGET_CLASS = 'animals'
-CONF_THRESHOLD = 0.55
-
-# Ultralytics ByteTrack 설정
-TRACKER_CONFIG = 'bytetrack.yaml'
-TRACK_UNLOCK_MISS_FRAMES = 15
-
-SYNC_QUEUE = 20
-SYNC_SLOP_SEC = 0.05
-
-PATCH_RADIUS = 7
-MIN_DEPTH_M = 0.20
-MAX_DEPTH_M = 5.00
-RANSAC_ITERATIONS = 80
-RANSAC_THRESHOLD_M = 0.035
-MIN_INLIERS = 8
-
-CORR_A = -0.09944143
-CORR_B = 1.09568900
-CORR_C = -0.07843195
-
-# Prevent a single noisy frame from triggering the mission
-DETECTION_CONFIRM_FRAMES = 3
-
-# Publish False after this many consecutive misses
-DETECTION_CLEAR_FRAMES = 5
+# 로컬 cv2 창은 GPU가 디스플레이 렌더링과 CUDA 추론을 같이 감당해야 해서
+# 과부하를 유발한다. 대신 어노테이션된 프레임을 토픽으로 퍼블리시해서
+# 다른 PC에서 rqt_image_view/Foxglove 등으로 구독해서 본다.
 
 
 class AnimalDepthDetector(Node):
@@ -75,6 +69,12 @@ class AnimalDepthDetector(Node):
 
         self.should_exit = False
         self.last_log_time = 0.0
+        self.last_status_log_time = 0.0
+        self.synced_frame_count = 0
+        self.raw_detection_count = 0
+        self.valid_target_count = 0
+        self.depth_fail_count = 0
+        self.first_frame_logged = False
 
         self.target_pub = self.create_publisher(
             PointStamped,
@@ -86,10 +86,18 @@ class AnimalDepthDetector(Node):
             DETECTION_TOPIC,
             10,
         )
+        self.debug_image_pub = None
+
+        if PUBLISH_DEBUG_IMAGE:
+            self.debug_image_pub = self.create_publisher(
+                CompressedImage,
+                DEBUG_IMAGE_TOPIC,
+                10,
+            )
 
         self.rgb_sub = Subscriber(
             self,
-            Image,
+            CompressedImage,
             RGB_TOPIC,
             qos_profile=qos_profile_sensor_data,
         )
@@ -106,13 +114,44 @@ class AnimalDepthDetector(Node):
             slop=SYNC_SLOP_SEC,
         )
         self.sync.registerCallback(self.synced_callback)
-
-        cv2.namedWindow('Animal RGB', cv2.WINDOW_NORMAL)
-        cv2.namedWindow('Animal Depth', cv2.WINDOW_NORMAL)
+        self.status_timer = self.create_timer(3.0, self.log_detector_status)
 
         self.get_logger().info(
             f'Detector ready: class={TARGET_CLASS}, '
             f'detection={DETECTION_TOPIC}, target={TARGET_TOPIC}'
+        )
+        self.get_logger().info(f'YOLO model path: {MODEL_PATH}')
+        self.get_logger().info(f'YOLO model classes: {self.model.names}')
+        self.get_logger().info(f'RGB topic: {RGB_TOPIC}')
+        self.get_logger().info(f'Depth topic: {DEPTH_TOPIC}')
+
+        if PUBLISH_DEBUG_IMAGE:
+            self.get_logger().info(
+                f'Publishing debug image: {DEBUG_IMAGE_TOPIC}'
+            )
+
+    def log_detector_status(self):
+        rgb_publishers = self.count_publishers(RGB_TOPIC)
+        depth_publishers = self.count_publishers(DEPTH_TOPIC)
+
+        if self.synced_frame_count == 0:
+            self.get_logger().warn(
+                'No synchronized RGB/depth frame yet. '
+                f'RGB publishers={rgb_publishers}, '
+                f'depth publishers={depth_publishers}, '
+                f'slop={SYNC_SLOP_SEC:.3f}s'
+            )
+            return
+
+        self.get_logger().info(
+            'Detector status: '
+            f'synced={self.synced_frame_count}, '
+            f'raw_detections={self.raw_detection_count}, '
+            f'valid_targets={self.valid_target_count}, '
+            f'depth_failures={self.depth_fail_count}, '
+            f'confirmed={self.detected_state}, '
+            f'confirm_count={self.confirm_count}, '
+            f'miss_count={self.miss_count}'
         )
 
     def synced_callback(self, rgb_msg, depth_msg):
@@ -120,10 +159,8 @@ class AnimalDepthDetector(Node):
             return
 
         try:
-            rgb = self.bridge.imgmsg_to_cv2(
-                rgb_msg,
-                desired_encoding='bgr8',
-            )
+            np_arr = np.frombuffer(rgb_msg.data, np.uint8)
+            rgb = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
             depth = self.bridge.imgmsg_to_cv2(
                 depth_msg,
                 desired_encoding='passthrough',
@@ -132,13 +169,27 @@ class AnimalDepthDetector(Node):
             self.get_logger().error(f'CvBridge failed: {exc}')
             return
 
+        if rgb is None or rgb.size == 0 or depth is None or depth.size == 0:
+            return
+
+        self.synced_frame_count += 1
+
+        if not self.first_frame_logged:
+            self.first_frame_logged = True
+            self.get_logger().info(
+                f'First synchronized frame received: '
+                f'rgb_shape={rgb.shape}, depth_shape={depth.shape}'
+            )
+
         detection = self.detect_best_target(rgb)
-        rgb_view = rgb.copy()
-        depth_view = self.depth_preview(depth)
+
+        if PUBLISH_DEBUG_IMAGE:
+            rgb_view = rgb.copy()
 
         valid_target = False
 
         if detection is not None:
+            self.raw_detection_count += 1
             du, dv = self.rgb_to_depth(
                 detection['center'],
                 rgb.shape,
@@ -154,10 +205,12 @@ class AnimalDepthDetector(Node):
             detection['depth_m'] = corrected
             detection['stats'] = stats
 
-            self.draw(rgb_view, depth_view, detection)
+            if PUBLISH_DEBUG_IMAGE:
+                self.draw_rgb(rgb_view, detection)
 
             if corrected is not None:
                 valid_target = True
+                self.valid_target_count += 1
 
                 depth_width = depth.shape[1]
                 depth_center_x = (depth_width - 1) / 2.0
@@ -183,14 +236,22 @@ class AnimalDepthDetector(Node):
                         f'horizontal_error={horizontal_error:+.3f}, '
                         f'confidence={detection["conf"]:.2f}'
                     )
+            else:
+                self.depth_fail_count += 1
+                now = time.monotonic()
+                if now - self.last_log_time >= 0.5:
+                    self.last_log_time = now
+                    self.get_logger().warn(
+                        f'Detection found but depth invalid: '
+                        f'valid={stats["valid"]}, '
+                        f'inliers={stats["inliers"]}, '
+                        f'raw={stats["raw"]:.3f}'
+                    )
 
         self.update_detection_state(valid_target)
 
-        cv2.imshow('Animal RGB', rgb_view)
-        cv2.imshow('Animal Depth', depth_view)
-
-        if cv2.waitKey(1) & 0xFF == ord('q'):
-            self.should_exit = True
+        if PUBLISH_DEBUG_IMAGE:
+            self.publish_debug_image(rgb_view)
 
     def update_detection_state(self, valid_target):
         if valid_target:
@@ -223,12 +284,25 @@ class AnimalDepthDetector(Node):
             f'{DETECTION_TOPIC}={value}'
         )
 
+    def publish_debug_image(self, rgb_view):
+        ok, encoded = cv2.imencode('.jpg', rgb_view)
+
+        if not ok:
+            return
+
+        msg = CompressedImage()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.format = 'jpeg'
+        msg.data = encoded.tobytes()
+        self.debug_image_pub.publish(msg)
+
     def detect_best_target(self, frame):
         result = self.model.track(
             frame,
             conf=CONF_THRESHOLD,
             persist=True,
             tracker=TRACKER_CONFIG,
+            imgsz=YOLO_IMAGE_SIZE,
             verbose=False,
         )[0]
 
@@ -421,27 +495,10 @@ class AnimalDepthDetector(Node):
 
         return float(self.correct_depth(raw)), stats
 
-    def depth_preview(self, depth):
-        meters = self.to_meters(depth)
-        preview = np.nan_to_num(
-            meters,
-            nan=0.0,
-            posinf=0.0,
-            neginf=0.0,
-        )
-        preview = np.clip(preview, 0.0, 3.0)
-        preview = (preview / 3.0 * 255).astype(np.uint8)
-
-        return cv2.applyColorMap(
-            preview,
-            cv2.COLORMAP_JET,
-        )
-
     @staticmethod
-    def draw(rgb, depth, detection):
+    def draw_rgb(rgb, detection):
         x1, y1, x2, y2 = detection['bbox']
         u, v = detection['center']
-        du, dv = detection['depth_center']
 
         if detection['depth_m'] is None:
             text = 'invalid'
@@ -473,32 +530,6 @@ class AnimalDepthDetector(Node):
             2,
         )
 
-        bx1, by1, bx2, by2 = detection['stats']['bounds']
-
-        cv2.rectangle(
-            depth,
-            (bx1, by1),
-            (bx2 - 1, by2 - 1),
-            (255, 255, 255),
-            1,
-        )
-        cv2.circle(
-            depth,
-            (du, dv),
-            5,
-            (255, 255, 255),
-            -1,
-        )
-        cv2.putText(
-            depth,
-            text,
-            (du + 8, max(20, dv - 10)),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.55,
-            (255, 255, 255),
-            2,
-        )
-
 
 def main():
     rclpy.init()
@@ -517,8 +548,6 @@ def main():
 
         if rclpy.ok():
             rclpy.shutdown()
-
-        cv2.destroyAllWindows()
 
 
 if __name__ == '__main__':

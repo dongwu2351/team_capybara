@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FarmGuard AMR Modular Flow</title>
+  <style>
+    :root {
+      color: #17202a;
+      background: #f6f8fb;
+      font-family: "Noto Sans KR", "DejaVu Sans", Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 36px;
+    }
+
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+    }
+
+    h2 {
+      margin: 30px 0 12px;
+      font-size: 20px;
+      color: #1f4e79;
+    }
+
+    p {
+      line-height: 1.65;
+    }
+
+    .note {
+      padding: 12px 14px;
+      border-left: 4px solid #1f4e79;
+      background: #ffffff;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .box {
+      min-height: 112px;
+      padding: 14px;
+      border: 1px solid #c9d4e2;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    .box strong {
+      display: block;
+      margin-bottom: 8px;
+      color: #143d63;
+    }
+
+    .arrow {
+      margin: 16px 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: #eaf2f8;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #ffffff;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 10px;
+      border: 1px solid #d8e0ea;
+      vertical-align: top;
+    }
+
+    th {
+      background: #eaf2f8;
+      color: #143d63;
+    }
+
+    code,
+    .mono {
+      font-family: "DejaVu Sans Mono", Consolas, monospace;
+      color: #1a5276;
+    }
+
+    pre {
+      overflow-x: auto;
+      padding: 14px;
+      border-radius: 8px;
+      background: #17202a;
+      color: #f8f9f9;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 20px;
+      }
+
+      .box,
+      table,
+      .note {
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>FarmGuard AMR 현재 모듈 플로우</h1>
+    <p class="note">
+      이 파일명은 이전 문서와의 호환을 위해 <span class="mono">patrol_three_file_flow</span>로 유지한다.
+      현재 실제 기본 실행은 <span class="mono">farmguard_patrol_system.py</span>가 5개 모듈을 실행하는 구조다.
+    </p>
+
+    <h2>통합 실행 대상</h2>
+    <div class="flow">
+      <div class="box">
+        <strong>1. Detector</strong>
+        <span class="mono">animal_depth_detector_bytetrack.py</span><br>
+        OAK-D RGB/Depth와 YOLO ByteTrack으로 유해동물 탐지
+      </div>
+      <div class="box">
+        <strong>2. Tracking</strong>
+        <span class="mono">patrol_tracking.py</span><br>
+        tracking 요청 대기, target 접근, 재탐색, 퇴치 완료 판정
+      </div>
+      <div class="box">
+        <strong>3. Dock</strong>
+        <span class="mono">amr_dock.py</span><br>
+        순찰 완료 후 docking 수행
+      </div>
+      <div class="box">
+        <strong>4. Patrol</strong>
+        <span class="mono">patrol_node.py</span><br>
+        2바퀴 waypoint 순찰, 탐지 시 tracking 호출
+      </div>
+      <div class="box">
+        <strong>5. Undock</strong>
+        <span class="mono">amr_undock.py</span><br>
+        수동 시작 신호 수신 후 초기 pose 설정과 undocking
+      </div>
+    </div>
+
+    <div class="arrow">
+      수동 <span class="mono">/undock_signal=true</span> -> undock -> patrol -> tracking 반복 -> no detection 2 laps -> dock
+    </div>
+
+    <h2>핵심 순서</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>순서</th>
+          <th>동작</th>
+          <th>Topic</th>
+          <th>결과</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td>사용자가 미션 시작 신호 발행</td>
+          <td><span class="mono">/undock_signal</span></td>
+          <td><span class="mono">amr_undock</span>가 Nav2 초기화와 undocking 수행</td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td>undocking 완료 후 순찰 시작 알림</td>
+          <td><span class="mono">/patrol_start</span></td>
+          <td><span class="mono">patrol_node</span>가 waypoint 2바퀴 순찰 시작</td>
+        </tr>
+        <tr>
+          <td>3-A</td>
+          <td>유해동물 탐지와 target 정보 발행</td>
+          <td><span class="mono">/robot11/animal_detected</span>, <span class="mono">/robot11/yolo/animal_target</span></td>
+          <td>순찰 중이면 Nav2 waypoint 취소</td>
+        </tr>
+        <tr>
+          <td>4-A</td>
+          <td>tracking 접근 요청</td>
+          <td><span class="mono">/tracking_start</span></td>
+          <td><span class="mono">patrol_tracking</span>이 <span class="mono">/robot11/cmd_vel</span>로 target 접근</td>
+        </tr>
+        <tr>
+          <td>5-A</td>
+          <td>target 정지 또는 소실 재탐색 완료</td>
+          <td><span class="mono">/tracking_done</span></td>
+          <td><span class="mono">patrol_node</span>가 waypoint 1번부터 2바퀴 순찰 재시작</td>
+        </tr>
+        <tr>
+          <td>3-B</td>
+          <td>탐지 없이 2바퀴 순찰 완료</td>
+          <td><span class="mono">/dock_start</span></td>
+          <td><span class="mono">amr_dock</span>가 docking 수행</td>
+        </tr>
+        <tr>
+          <td>4-B</td>
+          <td>docking 완료</td>
+          <td><span class="mono">/dock_done</span></td>
+          <td><span class="mono">patrol_node</span> 종료, 통합 실행 파일이 나머지 모듈 정리</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>실행 명령</h2>
+    <pre><code>cd team_capybara
+source /opt/ros/humble/setup.bash
+source /etc/turtlebot4_discovery/setup.bash
+export TURTLEBOT4_WS=${TURTLEBOT4_WS:-$HOME/turtlebot4_ws}
+source "$TURTLEBOT4_WS/install/setup.bash"
+source install/setup.bash
+ros2 run amr farmguard_patrol_system</code></pre>
+
+    <h2>시작 신호</h2>
+    <pre><code>ros2 topic pub --once /undock_signal std_msgs/msg/Bool "{data: true}"</code></pre>
+
+    <h2>기본 실행에 포함하지 않는 파일</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>파일</th>
+          <th>현재 용도</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="mono">webcam_observer.py</span></td>
+          <td>로컬 웹캠으로 <span class="mono">/undock_signal</span>을 자동 발행하는 별도 실행용 파일. 현재 통합 실행에서는 수동 시작 신호 사용</td>
+        </tr>
+        <tr>
+          <td><span class="mono">follow_wait_true.py</span></td>
+          <td>모듈화 전 전체 흐름 테스트/참고용 파일</td>
+        </tr>
+        <tr>
+          <td><span class="mono">patrol_detection.py</span></td>
+          <td>이전 단순 cancel 방식 테스트용 파일</td>
+        </tr>
+        <tr>
+          <td><span class="mono">patrol_tracking_style_slow.py</span></td>
+          <td>현재 <span class="mono">patrol_tracking.py</span>에 반영된 tracking 개발 원본 참고 파일</td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>

@@ -43,13 +43,14 @@ FLOW_STEPS = [                                             # --show-flow 출력�
     "3. amr_dock waits for /dock_start.",
     "4. patrol_node waits for /patrol_start, detection, tracking result, and dock result.",
     "5. amr_undock waits for /undock_signal=true.",
-    "6. amr_undock initializes Nav2, undocks, then publishes /patrol_start=true.",
-    "7. patrol_node drives the configured waypoints for 2 laps.",
-    "8. If YOLO detects an animal during patrol, patrol_node cancels Nav2 and publishes /tracking_start=true.",
-    "9. patrol_tracking approaches the target and waits until it disappears long enough.",
-    "10. patrol_tracking publishes /tracking_done=true, then patrol_node restarts from waypoint 1.",
-    "11. If 2 laps finish without an active detection event, patrol_node publishes /dock_start=true.",
-    "12. amr_dock docks the AMR, then publishes /dock_done=true.",
+    "6. Publish /undock_signal=true manually to start the mission.",
+    "7. amr_undock initializes Nav2, undocks, then publishes /patrol_start=true.",
+    "8. patrol_node drives the configured waypoints for 2 laps.",
+    "9. If YOLO detects an animal during patrol, patrol_node cancels Nav2 and publishes /tracking_start=true.",
+    "10. patrol_tracking continuously follows the target, searches once if it disappears, then decides repelled.",
+    "11. patrol_tracking publishes /tracking_done=true, then patrol_node restarts from waypoint 1.",
+    "12. If 2 laps finish without an active detection event, patrol_node publishes /dock_start=true.",
+    "13. amr_dock docks the AMR, then publishes /dock_done=true.",
 ]
 
 PATROL_NODE_NAME = "patrol_node"                           # 순찰 노드 종료 시 전체 시스템 종료 기준

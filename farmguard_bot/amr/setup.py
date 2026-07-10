@@ -11,8 +11,18 @@ setup(
             ['resource/' + package_name]),
         ('share/' + package_name, [
             'package.xml',
-            'patrol_run_commands.md',
-            'patrol_architecture.md',
+            'README.md',
+        ]),
+        ('share/' + package_name + '/Flow_documents', [
+            'Flow_documents/patrol_run_commands.md',
+            'Flow_documents/patrol_architecture.md',
+            'Flow_documents/patrol_run_commands.pdf',
+            'Flow_documents/patrol_architecture.pdf',
+            'Flow_documents/patrol_three_file_flow.html',
+            'Flow_documents/patrol_three_file_flow.pdf',
+        ]),
+        ('share/' + package_name + '/models', [
+            'models/best.pt',
         ]),
     ],
     install_requires=['setuptools'],
@@ -29,6 +39,7 @@ setup(
     entry_points={
         'console_scripts': [
             'farmguard_patrol_system = amr.farmguard_patrol_system:main',
+            'webcam_observer = amr.webcam_observer:main',
             'animal_depth_detector = amr.animal_depth_detector_bytetrack:main',
             'patrol_tracking = amr.patrol_tracking:main',
             'amr_undock = amr.amr_undock:main',
