@@ -9,5 +9,25 @@ build/
 install/
 log/
 
+# FarmGuard UI: installed dependencies and generated frontend output
+/farmguard_bot/src/ui/frontend/node_modules/
+/farmguard_bot/src/ui/frontend/dist/
+
+# Keep the frontend logo even though generated image files are ignored globally
+!/farmguard_bot/src/ui/frontend/public/images/farmguard_logo-removebg-preview2.png
+
+# FarmGuard UI backend: local environment and runtime data
+/farmguard_bot/src/ui/backend/.venv/
+/farmguard_bot/src/ui/backend/recordings/
+/farmguard_bot/src/ui/backend/reports.sqlite3
+/farmguard_bot/src/ui/backend/reports.sqlite3-*
+
+# Downloaded model weights (keep these in external storage or Git LFS)
+/farmguard_bot/src/ui/backend/*.pt
+
+# Accidental npm lockfiles in folders without a package.json
+/farmguard_bot/src/ui/package-lock.json
+/farmguard_bot/src/ui/backend/package-lock.json
+
 
 
