@@ -1,0 +1,44 @@
+# Secrets and machine-local configuration
+*.pem
+.env
+.env.*
+!.env.example
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Generated simulation, evaluation, and training data
+analysis/
+fresh_runs/
+runyour_backups/
+training_archive/
+exit00_simulation_bundle/
+training_logs/
+evaluation_cases/
+logs/
+datasets/
+*.log
+*.validation.json
+*.npz
+
+# Generated reports, duplicate bundles, and archives
+pgm_controller_500_*
+example_control_order.json
+source_clean_map.pgm
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+
+# Training checkpoints are local by default. Only the curated sub-30 MB
+# inference checkpoint below is intentionally versioned.
+models/*
+!models/pretrained/
+models/pretrained/*
+!models/pretrained/herding_transformer_bc_warmstart.zip
