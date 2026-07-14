@@ -9,6 +9,9 @@ build/
 install/
 log/
 
+# Local Codex/WayLog session history
+/.waylog/
+
 # FarmGuard UI: installed dependencies and generated frontend output
 /farmguard_bot/src/ui/frontend/node_modules/
 /farmguard_bot/src/ui/frontend/dist/
